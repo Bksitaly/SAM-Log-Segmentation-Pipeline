@@ -4,3 +4,5 @@ venv/
 *.pth
 model/
 venvPC/
+__pycache__/
+*.pyc

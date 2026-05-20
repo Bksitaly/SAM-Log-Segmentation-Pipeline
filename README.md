@@ -1,43 +1,86 @@
-*Progetto sviluppato come parte della tesi triennale di ricerca in Ingegneria Informatica presso l'Università di Firenze, con titolo "Segmentazione di nuvole di punti attraverso proiezione di segmentazione di immagini".*
+# Log Segmentation and Volume Measurement (CNR Project)
 
--- Tommaso Ticci
+**Developed by: Bijender Kumar**
+**Consiglio Nazionale delle Ricerche (CNR), Italy**
+
+This project provides an automated pipeline for the segmentation and measurement of tree logs from LAS point clouds, designed for automatic volume calculation.
 
 ---
 
 # SAM & Lang-SAM LAS Segmentation Pipeline
 
-Pipeline per la segmentazione automatica, visualizzazione e misure automatiche di tronchi d'albero da nuvole di punti las utilizzando modelli **Segment Anything Model (SAM)** e **Vision-Language (Lang-SAM)**.
+Pipeline for automatic segmentation, visualization, and automatic measurement of tree logs from LAS point clouds using **Segment Anything Model (SAM)** and **Vision-Language (Lang-SAM)** models.
 
-## Architettura del Software
+## Software Architecture
 
-Il progetto è composto dai seguenti moduli funzionali:
+The project consists of the following functional modules:
 
-**File principali della pipeline**
-* **`master.py`**: Punto di ingresso principale per l'esecuzione della pipeline.
-* **`las_data_extractor.py`**: Generatore di vista 2D dalle nuvole di punti LAS per l'input a SAM.
-* **`sam_segmentation.py`**: Script che esegue segmentazione assistita da SAM e Lang-SAM e riproiezione delle maschere segmentate nello spazio 3D.
-* **`segmented_log_measurement.py`**: Estrazione delle misure dai tronchi segmentati.
+**Main Pipeline Files**
+* **`master.py`**: Orchestrator and entry point. Supports both interactive GUI and CLI arguments.
+* **`las_data_extractor.py`**: Generates a 2D nadir view from LAS point clouds. Features an automatic headless fallback if Open3D visualization is unavailable.
+* **`sam_segmentation.py`**: Performs zero-shot segmentation using SAM/Lang-SAM and reprojects 2D masks into clean 3D log models.
+* **`segmented_log_measurement.py`**: Computes length, diameter, and volume for each segmented log.
 
-**File secondari di controllo manuale**
-* **`manual_validation_tool.py`**: Interfaccia interattiva per effettuare misure manuali su file XYZ.
-* **`segmented_log_comparator.py`**: Algoritmo di calcolo IoU (Intersection over Union) per la validazione delle maschere tramite identificazione di corrispondenze tra trochi manuali e segmentati.
-* **`las_viewer.py`**: Utility per la visualizzazione 3D delle nuvole di punti LAS.
+**Utility & Validation Tools**
+* **`manual_validation_tool.py`**: Interactive tool for manual measurements to create ground-truth data.
+* **`segmented_log_comparator.py`**: Validates automatic results against manual measurements using IoU metrics.
+* **`las_viewer.py`**: Fast 3D visualization for LAS files.
 
-## Modelli Pre-addestrati
-**! IMPORTANTE !**
+## Key Features & Optimizations
 
-Per il corretto funzionamento della segmentazione, è necessario scaricare i pesi del checkpoint **ViT-H** di SAM:
+- **Robust Ground Removal**: Combines LAS classification (Class 2) and adaptive height percentiles to eliminate terrain false positives.
+- **Enhanced 3D Reconstruction**: 
+    - **Surface Depth Filtering**: Isolates the log body from vertical noise.
+    - **Neighborhood Search**: Bridges gaps in sparse point clouds for solid surface generation.
+    - **Morphological Processing**: Cleans segmentation masks to fix fragmentation.
+- **Headless Support**: Fully compatible with WSL2 and remote servers via an automated orthographic rasterizer fallback.
+- **Flexible Interface**: Supports interactive Tkinter dialogs or direct CLI batch processing.
 
-*  **File**: `sam_vit_h_4b8939.pth` (2.56 GB)
+## Pretrained Models
+**! IMPORTANT !**
+
+The **ViT-H** SAM checkpoint is required:
+
+* **File**: `sam_vit_h_4b8939.pth`
 * **Download**: [Official SAM Checkpoint (Meta AI)](https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth)
-* **Collocazione**: Posizionare il file nella directory `models/`.
+* **Location**: Place the file in the `model/` directory.
 
-## Requisiti
+## Usage
 
-Le dipendenze necessarie sono elencate nel file `requirements.txt`. Per l'installazione:
-`pip install -r requirements.txt`
+### 1. Interactive Mode
+Run the script without arguments to use the interactive menu and file selector:
+```bash
+python src/master.py
+```
 
-**Specifiche versioni:**
+### 2. CLI / Headless Mode (Recommended for WSL2)
+Process a file directly from the terminal without any GUI interaction:
+```bash
+python src/master.py path/to/your_file.las --mode SAM_CLASSIC
+```
+
+## Requirements
+
+You can set up the environment using either Mamba/Conda or Pip:
+
+**Using Mamba (Recommended for performance):**
+```bash
+mamba env create -f environment.yaml
+mamba activate <env_name>
+```
+
+**Using Conda:**
+```bash
+conda env create -f environment.yaml
+conda activate <env_name>
+```
+
+**Using Pip:**
+```bash
+pip install -r requirements.txt
+```
+
+**Dependencies:**
 * `laspy~=2.6.1`
 * `open3d~=0.19.0`
 * `numpy~=2.2.6`
@@ -46,4 +89,3 @@ Le dipendenze necessarie sono elencate nel file `requirements.txt`. Per l'instal
 * `torchvision>=0.19.1`
 * `segment-anything~=1.0`
 * `matplotlib~=3.10.8`
-

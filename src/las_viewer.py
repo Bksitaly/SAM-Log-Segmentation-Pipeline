@@ -5,7 +5,7 @@ import os
 import sys
 
 if len(sys.argv) < 2:
-    print("\nERRORE: Nessun file LAS specificato.")
+    print("\nERROR: No LAS file specified.")
     sys.exit(1)
 
 las_file_path = sys.argv[1]

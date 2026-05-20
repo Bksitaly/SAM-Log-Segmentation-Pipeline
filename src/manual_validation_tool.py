@@ -10,21 +10,22 @@ import numpy as np
 import os
 import glob
 import csv
+import open3d as o3d
 
-# --- CONFIGURAZIONE PERCORSI ---
+# --- PATH SETUP ---
 current_dir = os.path.dirname(os.path.abspath(__file__))
 data_dir = os.path.abspath(os.path.join(current_dir, "..", "data"))
-output_csv = os.path.join(data_dir, "validazione_manuale.csv")
+output_csv = os.path.join(data_dir, "manual_validation.csv")
 
-# --- PARAMETRI DI RIDUZIONE ---
-TOP_PERCENT = 0.65  # Percentuale superiore del tronco
-MAX_POINTS = 5000  # Numero massimo di punti da visualizzare
+# --- REDUCTION PARAMETERS ---
+TOP_PERCENT = 0.65  # Upper percentage of the log.
+MAX_POINTS = 5000  # Maximum number of points to display.
 
 def downsample_cloud(points, top_percent=TOP_PERCENT, max_points=MAX_POINTS):
     if len(points) == 0:
         return points
 
-    # Filtro Z
+    # Z filter.
     z_min = np.min(points[:, 2])
     z_max = np.max(points[:, 2])
     z_range = z_max - z_min
@@ -32,7 +33,7 @@ def downsample_cloud(points, top_percent=TOP_PERCENT, max_points=MAX_POINTS):
     mask_z = points[:, 2] >= soglia_z
     points_filtrati = points[mask_z]
 
-    # Downsample
+    # Downsample.
     if len(points_filtrati) > max_points:
         idx = np.random.choice(len(points_filtrati), max_points, replace=False)
         points_finali = points_filtrati[idx]
@@ -41,41 +42,42 @@ def downsample_cloud(points, top_percent=TOP_PERCENT, max_points=MAX_POINTS):
 
     return points_finali
 
-# Lettura di tutti i file .xyz
-files = sorted(glob.glob(os.path.join(data_dir, "tronco_*.xyz")))
+# Read all .ply files.
+files = sorted(glob.glob(os.path.join(data_dir, "log_*.ply")))
 
 if len(files) == 0:
-    print(f"ERRORE: Non ho trovato file 'tronco_*.xyz' in: {data_dir}")
+    print(f"ERROR: Could not find any 'log_*.ply' files in: {data_dir}")
     exit()
 
-print(f"Trovati {len(files)} file in {data_dir}.")
+print(f"Found {len(files)} files in {data_dir}.")
 print("-" * 30)
-print("ORDINE CLICK PER OGNI TRONCO:")
-print("1-2: Diametro TESTA | 3-4: Diametro CODA | 5-6: LUNGHEZZA")
+print("CLICK ORDER FOR EACH LOG:")
+print("1-2: HEAD DIAMETER | 3-4: TAIL DIAMETER | 5-6: LENGTH")
 print("-" * 30)
 
-# Creazione file CSV se non esiste
+# Create CSV file if it doesn't exist
 if not os.path.exists(output_csv):
     with open(output_csv, "w", newline='') as csvfile:
         writer = csv.writer(csvfile, delimiter=';')
-        writer.writerow(["file", "lunghezza_manuale_m", "d_testa_manuale_cm", "d_coda_manuale_cm"])
+        writer.writerow(["file", "manual_length_m", "manual_head_diameter_cm", "manual_tail_diameter_cm"])
 
 for f in files:
     try:
-        points = np.loadtxt(f)
+        pcd = o3d.io.read_point_cloud(f)
+        points = np.asarray(pcd.points)
     except Exception as e:
-        print(f"File {f} saltato: {e}")
+        print(f"File {f} skipped: {e}")
         continue
 
     if points.size == 0: continue
 
-    # Riduzione della nuvola per visualizzazione
+    # Reduce the point cloud for visualization.
     points_ridotti = downsample_cloud(points, TOP_PERCENT, MAX_POINTS)
     x, y = points_ridotti[:, 0], points_ridotti[:, 1]
 
     fig, ax = plt.subplots(figsize=(10, 8))
     ax.scatter(x, y, s=2, c='black', alpha=0.4)
-    ax.set_title(f"File: {os.path.basename(f)}\n1-2: D_Testa | 3-4: D_Coda | 5-6: Lunghezza")
+    ax.set_title(f"File: {os.path.basename(f)}\n1-2: Head D | 3-4: Tail D | 5-6: Length")
     ax.set_aspect('equal')
     plt.grid(True, linestyle='--', alpha=0.3)
 
@@ -87,7 +89,7 @@ for f in files:
 
     points_clicked = []
 
-    # Ciclo per i 6 click
+    # Loop for the 6 clicks.
     for i in range(6):
         p = plt.ginput(1, timeout=0)
         if p:
@@ -98,17 +100,17 @@ for f in files:
 
     if len(points_clicked) == 6:
         pts = np.array(points_clicked)
-        d_testa = np.linalg.norm(pts[0] - pts[1])
-        d_coda = np.linalg.norm(pts[2] - pts[3])
-        lunghezza = np.linalg.norm(pts[4] - pts[5])
+        head_diameter = np.linalg.norm(pts[0] - pts[1])
+        tail_diameter = np.linalg.norm(pts[2] - pts[3])
+        length = np.linalg.norm(pts[4] - pts[5])
 
-        # Salvataggio nel CSV
+        # Save to CSV.
         with open(output_csv, "a", newline='') as csvfile:
             writer = csv.writer(csvfile, delimiter=';')
-            writer.writerow([os.path.basename(f), round(lunghezza, 3), round(d_testa * 100, 2), round(d_coda * 100, 2)])
+            writer.writerow([os.path.basename(f), round(length, 3), round(head_diameter * 100, 2), round(tail_diameter * 100, 2)])
 
-        print(f"Registrato {os.path.basename(f)}: L={lunghezza:.2f}m, D1={d_testa * 100:.1f}cm, D2={d_coda * 100:.1f}cm")
+        print(f"Recorded {os.path.basename(f)}: L={length:.2f}m, D1={head_diameter * 100:.1f}cm, D2={tail_diameter * 100:.1f}cm")
 
     plt.close(fig)
 
-print(f"\nOperazione conclusa. File salvato in: {output_csv}")
+print(f"\nOperation completed. File saved in: {output_csv}")
